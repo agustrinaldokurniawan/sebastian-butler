@@ -1,0 +1,38 @@
+version: "3.9"
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: sebastian-postgres
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-sebastian}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-sebastian}
+      POSTGRES_DB: ${POSTGRES_DB:-butler}
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-sebastian} -d ${POSTGRES_DB:-butler}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  butler:
+    build: .
+    container_name: sebastian-butler
+    ports:
+      - "3000:3000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    env_file:
+      - .env
+    environment:
+      - NODE_ENV=production
+      - DATABASE_URL=postgresql://${POSTGRES_USER:-sebastian}:${POSTGRES_PASSWORD:-sebastian}@postgres:5432/${POSTGRES_DB:-butler}
+      - DIRECT_URL=postgresql://${POSTGRES_USER:-sebastian}:${POSTGRES_PASSWORD:-sebastian}@postgres:5432/${POSTGRES_DB:-butler}
+    restart: unless-stopped
+
+volumes:
+  pgdata:
